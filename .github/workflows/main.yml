@@ -1,0 +1,59 @@
+
+name: Build SchoolBell Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+
+      - name: Extract project ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter '*.zip' | Select-Object -First 1
+          if (-not $zip) { throw "Project ZIP file not found" }
+          $dest = Join-Path $env:RUNNER_TEMP "schoolbell-project"
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $dest -Force
+          $pkg = Get-ChildItem -Path $dest -Filter 'package.json' -Recurse | Select-Object -First 1
+          if (-not $pkg) { throw "package.json not found in ZIP" }
+          "PROJECT_DIR=$($pkg.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Install dependencies
+        shell: pwsh
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer
+        shell: pwsh
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run build:desktop
+
+      - name: Prepare installer
+        shell: pwsh
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\output"
+          Copy-Item "release\*.exe" "$env:GITHUB_WORKSPACE\output\" -ErrorAction Stop
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolBell-Windows-Installer
+          path: output/*.exe
+          if-no-files-found: error
