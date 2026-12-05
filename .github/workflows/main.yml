@@ -37,7 +37,7 @@ jobs:
       - name: Install dependencies
         shell: pwsh
         working-directory: ${{ env.PROJECT_DIR }}
-        run: npm install --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build Windows installer
         shell: pwsh
